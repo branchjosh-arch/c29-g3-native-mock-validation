@@ -1,4 +1,4 @@
-# C29 / Round 53 G3 - matched-environment native architecture mock validation (unrun)
+# C29 / Round 53 G3 — matched-environment native architecture mock validation (unrun)
 
 ## Scope
 The previous synthetic integration suite passed 10/10 on Ubuntu 26.04.1 WSL2 x86_64 Python 3.14.4. The binding integrated preregistration was posted at 2026-12-29T02:24:28Z (https://github.com/Dukotah/cicada3301/issues/83#issuecomment-8171658681), before the synthetic-only run at 02:25:13Z; exit 0. This new test concerns the same FAKE-001 mocked controls on matched Ubuntu 24.04 / system CPython 3.12.3 environments, one native x86_64 runner and one native aarch64 runner. It does not validate a real scoring engine, actual shards, full cross-platform result reproducibility, or completion of the C29 round.
