@@ -1,0 +1,58 @@
+name: C29 G3 native synthetic validation
+on:
+  push:
+    branches:
+      - native-run-once
+    paths:
+      - ".github/workflows/native-mock.yml"
+permissions: {}
+jobs:
+  mock-controls:
+    if: github.repository == 'branchjosh-arch/c29-g3-native-mock-validation' && github.run_attempt == 1
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            machine: x86_64
+            runner_arch: X64
+          - runner: ubuntu-24.04-arm
+            machine: aarch64
+            runner_arch: ARM64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 5
+    steps:
+      - name: Validate host and frozen inputs, then run synthetic suite once
+        shell: bash
+        env:
+          EXPECTED_MACHINE: ${{ matrix.machine }}
+          EXPECTED_RUNNER_ARCH: ${{ matrix.runner_arch }}
+        run: |
+          set -euo pipefail
+          umask 077
+          echo "Runner architecture: ${RUNNER_ARCH}"
+          uname -a
+          cat /etc/os-release
+          /usr/bin/python3 --version
+          test "$RUNNER_ARCH" = "$EXPECTED_RUNNER_ARCH"
+          test "$(uname -m)" = "$EXPECTED_MACHINE"
+          /usr/bin/python3 -I -S -c 'import sys, platform; assert sys.version_info[:3] == (3, 12, 3); assert platform.freedesktop_os_release()["VERSION_ID"] == "24.04"; print(sys.version)'
+          cd "$(mktemp -d)"
+          base='https://raw.githubusercontent.com/branchjosh-arch/cicada3301/903e62d213539f9c43664b3c4745886e23afb461/Round53-G3-Integrated-Prereg'
+          for f in verify_shard.py histogram_compare.py test_histogram_integration.py _kit.py; do
+            curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --max-time 30 "$base/$f" -o "$f"
+          done
+          sha256sum -c <<'SHA256'
+          4474CCF29E3912985725C9FA8463344B0010C3EBE592DA99321DEA095A914C9C  verify_shard.py
+          F572CB1D7BEE01B77B38C8FB5AF457B4094C05F7C2D785FE47B19FF697E46CCC  histogram_compare.py
+          C70EC87B5F5A5C1ACE73500D64C583E4A2BEB5BFF03AEA658A5F7DD315A8CAAA  test_histogram_integration.py
+          76E54D886D84C00A6207B239A2E16A9774FA2A43C4B33126CA3DDE3A0B797229  _kit.py
+          SHA256
+          echo "Start UTC: $(date -u +%FT%TZ)"
+          set +e
+          /usr/bin/python3 -m unittest -v test_histogram_integration
+          result=$?
+          set -e
+          echo "Exit code: $result"
+          echo "End UTC: $(date -u +%FT%TZ)"
+          exit "$result"
