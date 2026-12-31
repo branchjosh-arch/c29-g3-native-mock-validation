@@ -1,0 +1,95 @@
+name: C29 G3 matched GCC real-engine validation
+on:
+  push:
+    branches:
+      - native-engine-run-once
+    paths:
+      - ".github/workflows/native-engine.yml"
+permissions: {}
+jobs:
+  real-engine:
+    if: github.repository == 'branchjosh-arch/c29-g3-native-mock-validation' && github.run_attempt == 1
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            machine: x86_64
+            runner_arch: X64
+          - runner: ubuntu-24.04-arm
+            machine: aarch64
+            runner_arch: ARM64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - name: Verify host and frozen sources, run gates and one full shard
+        shell: bash
+        env:
+          EXPECTED_MACHINE: ${{ matrix.machine }}
+          EXPECTED_RUNNER_ARCH: ${{ matrix.runner_arch }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export PATH=/usr/bin:/bin
+          export CC=gcc
+          echo "Start UTC: $(date -u +%FT%TZ)"
+          echo "Runner architecture: $RUNNER_ARCH"
+          uname -a
+          cat /etc/os-release
+          gcc --version
+          gcc -dumpmachine
+          /usr/bin/python3 --version
+          test "$RUNNER_ARCH" = "$EXPECTED_RUNNER_ARCH"
+          test "$(uname -m)" = "$EXPECTED_MACHINE"
+          test "$(gcc -dumpfullversion -dumpversion)" = "13.3.0"
+          /usr/bin/python3 -I -S -c 'import platform, sys; assert sys.version_info[:3] == (3,12,3); assert platform.freedesktop_os_release()["VERSION_ID"] == "24.04"; print(sys.version)'
+          cd "$(mktemp -d)"
+          upstream='https://raw.githubusercontent.com/Dukotah/cicada3301/877c95e80f25420e5821024f0a940f616f54c407'
+          revision='https://raw.githubusercontent.com/branchjosh-arch/cicada3301/6d056cb4f4561ab16c5de3ab8d211e10ce065c17/Round53-G3-Revision-Prereg'
+          fetch() {
+            mkdir -p "$(dirname "$3")"
+            curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --max-time 60 "$1/$2" -o "$3"
+          }
+          fetch "$upstream" 'liber-primus/volunteer/run_shard.py' 'liber-primus/volunteer/run_shard.py'
+          fetch "$upstream" 'liber-primus/volunteer/_kit.py' 'liber-primus/volunteer/_kit.py'
+          fetch "$upstream" 'liber-primus/volunteer/shards.json' 'liber-primus/volunteer/shards.json'
+          fetch "$upstream" 'liber-primus/volunteer/results/S2-003.json' 'liber-primus/volunteer/results/S2-003.json'
+          fetch "$upstream" 'liber-primus/analysis/round38/S1-s2-windows/ctl_cipher_1234567891.json' 'liber-primus/analysis/round38/S1-s2-windows/ctl_cipher_1234567891.json'
+          fetch "$upstream" 'liber-primus/analysis/round36/P1-panel-r36/engine_inputs_copy/grind27.c' 'liber-primus/analysis/round36/P1-panel-r36/engine_inputs_copy/grind27.c'
+          fetch "$upstream" 'liber-primus/analysis/round36/P1-panel-r36/engine_inputs_copy/engine.dat' 'liber-primus/analysis/round36/P1-panel-r36/engine_inputs_copy/engine.dat'
+          fetch "$upstream" 'liber-primus/analysis/round36/P1-panel-r36/engine_inputs_copy/panel_lm.f32' 'liber-primus/analysis/round36/P1-panel-r36/engine_inputs_copy/panel_lm.f32'
+          fetch "$upstream" 'liber-primus/analysis/round36/P1-panel-r36/engine_inputs_copy/english_quadgrams.txt' 'liber-primus/analysis/round36/P1-panel-r36/engine_inputs_copy/english_quadgrams.txt'
+          fetch "$upstream" 'liber-primus/analysis/round36/P1-panel-r36/engine_inputs_copy/check_panel_gate.py' 'liber-primus/analysis/round36/P1-panel-r36/engine_inputs_copy/check_panel_gate.py'
+          fetch "$revision" verify_shard.py liber-primus/volunteer/verify_shard.py
+          fetch "$revision" histogram_compare.py liber-primus/volunteer/histogram_compare.py
+          sha256sum -c <<'SHA256'
+          1cc8cc778609fdd12885f866fa03aec13498521cb670c92a275e50fa61baf2c3  liber-primus/volunteer/run_shard.py
+          76e54d886d84c00a6207b239a2e16a9774fa2a43c4b33126ca3dde3a0b797229  liber-primus/volunteer/_kit.py
+          5b296f5b31501f82ded9048847d2b063968ef1a277525ca2846cea8bd296205c  liber-primus/volunteer/shards.json
+          c19ed0455bfdf3453711358091ea0e7b164fbd44ace4cbbfaf27eb37cd8a3a21  liber-primus/volunteer/results/S2-003.json
+          6a4653627f3e87d6f82ca322ef3fd72f7bb64aaa703ab994a7f62c08b2aee44e  liber-primus/analysis/round38/S1-s2-windows/ctl_cipher_1234567891.json
+          5add8ba8fdd430c8e514543f354d2b1066065a1940031e43e5d9f55cb6025dca  liber-primus/analysis/round36/P1-panel-r36/engine_inputs_copy/grind27.c
+          2b2335420c8a419dfcb58a640cccadc45518bf4a342e8060b81432e69558efef  liber-primus/analysis/round36/P1-panel-r36/engine_inputs_copy/engine.dat
+          e46d4bb73d16adeb02262361325b2a6ff578ae436b1374a7725a0a240f7e9928  liber-primus/analysis/round36/P1-panel-r36/engine_inputs_copy/panel_lm.f32
+          fb82963d1fc4a64b9fc6121f8ca88139fd5b15083dddc9a59f8b14bdb8fe4062  liber-primus/analysis/round36/P1-panel-r36/engine_inputs_copy/english_quadgrams.txt
+          1ff1204b8c0567153b550debebf5bed93e724170c7dacee36cd1311296018e74  liber-primus/analysis/round36/P1-panel-r36/engine_inputs_copy/check_panel_gate.py
+          aa7df3c8e5515f07b8be365ef5ff5f10fe04d97d71b0d8727233ea167d7a76cd  liber-primus/volunteer/verify_shard.py
+          85e1f2374815683159d0ca21bfe099931d282586c8da19e16254c652f7fdd4bc  liber-primus/volunteer/histogram_compare.py
+          SHA256
+          cd liber-primus/volunteer
+          echo "CFLAGS: -O2 -std=gnu17 -fopenmp -ffp-contract=off"
+          set +e
+          /usr/bin/python3 run_shard.py --gates-only --threads 2
+          gate_rc=$?
+          set -e
+          echo "Gate exit code: $gate_rc"
+          if [ "$gate_rc" -ne 0 ]; then exit "$gate_rc"; fi
+          sha256sum build/S2/grind27 build/S2/grind27_ctl
+          set +e
+          /usr/bin/python3 verify_shard.py results/S2-003.json --full --allow-bounded-histogram-drift --threads 2 --k 32 --kc 16 --windows 8 --window-size 32768 --rng-seed 5303
+          result=$?
+          set -e
+          echo "Verification exit code: $result"
+          sha256sum build/S2/grind27 build/S2/grind27_ctl
+          echo "End UTC: $(date -u +%FT%TZ)"
+          exit "$result"
